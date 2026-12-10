@@ -131,6 +131,7 @@ class $modify(PR, ProfilePage) {
 			auto mod = Mod::get();
         	auto winSize = CCDirector::get()->getWinSize();
 			auto layer = self->m_mainLayer;
+            auto usernameMenu = layer->getChildByIDRecursive("username-menu");
 			auto buttonText = CCLabelBMFont::create(mod->getSettingValue<std::string>("pronouns-text").c_str(), "bigFont.fnt");
 			auto myID = GJAccountManager::get()->m_accountID;
 
@@ -143,6 +144,10 @@ class $modify(PR, ProfilePage) {
 
 				menu->setPosition({ 0.0f, 0.0f });
 				menu->setID("pr-menu"_spr);
+				
+				if (usernameMenu) {
+					menu->setZOrder(usernameMenu->getZOrder() + 1);
+				}
 
         		button->setPosition({ 0.5f * winSize.width, 0.5225f * winSize.height });
 				button->setScale(0.4);
