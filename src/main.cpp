@@ -8,6 +8,59 @@
 
 using namespace geode::prelude;
 
+CCGLProgram* getShader() {
+    auto cache = CCShaderCache::sharedShaderCache();
+    auto key = "shader"_spr;
+
+    if (auto existing = cache->programForKey(key)) {
+        return existing;
+    }
+
+    const char* vertShader = R"(
+        attribute vec4 a_position;
+        attribute vec2 a_texCoord;
+        attribute vec4 a_color;
+
+        varying vec4 v_fragmentColor;
+        varying vec2 v_texCoord;
+
+        void main() {
+            gl_Position = CC_MVPMatrix * a_position;
+            v_fragmentColor = a_color;
+            v_texCoord = a_texCoord;
+        }
+    )";
+
+    const char* fragShader = R"(
+        varying vec2 v_texCoord;
+        varying vec4 v_fragmentColor;
+        uniform sampler2D CC_Texture0;
+        uniform vec4 u_cutoutRect;
+
+        void main() {
+            if (gl_FragCoord.x >= u_cutoutRect.x && gl_FragCoord.x <= u_cutoutRect.z &&
+                gl_FragCoord.y >= u_cutoutRect.y && gl_FragCoord.y <= u_cutoutRect.w) {
+                discard;
+            }
+
+            gl_FragColor = v_fragmentColor * texture2D(CC_Texture0, v_texCoord);
+        }
+    )";
+
+    auto program = new CCGLProgram();
+    program->initWithVertexShaderByteArray(vertShader, fragShader);
+    program->addAttribute(kCCAttributeNamePosition, kCCVertexAttrib_Position);
+    program->addAttribute(kCCAttributeNameColor, kCCVertexAttrib_Color);
+    program->addAttribute(kCCAttributeNameTexCoord, kCCVertexAttrib_TexCoords);
+    program->link();
+    program->updateUniforms();
+
+    cache->addProgram(program, key);
+    program->release();
+
+    return program;
+}
+
 class $modify(PRComment, CommentCell) {
 	void clearPronouns() {
         if (!m_mainLayer) return;
@@ -124,44 +177,8 @@ class $modify(PR, ProfilePage) {
 	void applyShader(CCNode* targetLine, CCNode* targetTextOrBtn) {
     	if (!targetLine || !targetTextOrBtn || !targetTextOrBtn->getParent()) return;
 
-    	const char* vertShader = R"(
-        	attribute vec4 a_position;
-        	attribute vec2 a_texCoord;
-        	attribute vec4 a_color;
-
-        	varying vec4 v_fragmentColor;
-        	varying vec2 v_texCoord;
-
-        	void main() {
-            	gl_Position = CC_MVPMatrix * a_position;
-            	v_fragmentColor = a_color;
-            	v_texCoord = a_texCoord;
-        	}
-    	)";
-
-    	const char* fragShader = R"(
-        	varying vec2 v_texCoord;
-        	varying vec4 v_fragmentColor;
-        	uniform sampler2D CC_Texture0;
-        	uniform vec4 u_cutoutRect;
-
-        	void main() {
-            	if (gl_FragCoord.x >= u_cutoutRect.x && gl_FragCoord.x <= u_cutoutRect.z &&
-                	gl_FragCoord.y >= u_cutoutRect.y && gl_FragCoord.y <= u_cutoutRect.w) {
-                	discard;
-            	}
-
-            	gl_FragColor = v_fragmentColor * texture2D(CC_Texture0, v_texCoord);
-        	}
-    	)";
-
-    	auto program = new CCGLProgram();
-    	program->initWithVertexShaderByteArray(vertShader, fragShader);
-    	program->addAttribute(kCCAttributeNamePosition, kCCVertexAttrib_Position);
-    	program->addAttribute(kCCAttributeNameColor, kCCVertexAttrib_Color);
-    	program->addAttribute(kCCAttributeNameTexCoord, kCCVertexAttrib_TexCoords);
-    	program->link();
-    	program->updateUniforms();
+    	auto program = getShader();
+    	if (!program) return;
 
     	auto rect = targetTextOrBtn->boundingBox();
     	float padLeft = 3.75f;
@@ -179,7 +196,6 @@ class $modify(PR, ProfilePage) {
     	glUniform4f(loc, bottomLeft.x * scaleX, bottomLeft.y * scaleY, topRight.x * scaleX, topRight.y * scaleY);
 
     	targetLine->setShaderProgram(program);
-    	program->release();
 	}
 
 	 void loadPageFromUserInfo(GJUserScore* score) {
@@ -303,6 +319,10 @@ class $modify(PR, ProfilePage) {
 };
 
 $on_mod(Loaded) {
+	queueInMainThread([]() {
+        getShader();
+    });
+
 	auto pronouns = Mod::get()->getSettingValue<std::string>("pronouns-text");
 	auto c = Mod::get()->getSettingValue<cocos2d::ccColor3B>("text-color");
 	matjson::Value data = matjson::makeObject({
