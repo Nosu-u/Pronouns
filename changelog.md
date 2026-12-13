@@ -1,4 +1,4 @@
-# 1.1.1
+# 1.1.2
 - Improved behavior with other mods such as Better Progression
 
 # 1.1.0
