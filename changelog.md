@@ -1,3 +1,6 @@
+# 1.1.1
+- Improved behavior with other mods such as Better Progression
+
 # 1.1.0
 - Added the option to put them on your comments
 - Moved it to bottom because some incompatibilities
